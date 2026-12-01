@@ -1,0 +1,139 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1040" role="img" aria-labelledby="title desc">
+<title id="title">Balloon functional architecture</title>
+<desc id="desc">The blnsvr service runs in user mode above the balloon.sys KMDF driver. Inside the driver are the device lifecycle, memory statistics, interrupt and DPC, balloon size control, and host notification blocks. Balloon size control allocates and frees pages through the Windows memory manager. The shared VirtIO library sits below the driver, and the virtio-balloon PCI device provided by QEMU is on the host side. Blue arrows carry balloon page numbers, purple arrows carry memory statistics, orange arrows carry interrupts and wake-ups, the green arrow is page allocation, and the dashed line is configuration-space access.</desc>
+<defs>
+  <marker id="page-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#1d4ed8"/></marker>
+  <marker id="stat-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#7e22ce"/></marker>
+  <marker id="irq-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#b45309"/></marker>
+  <marker id="mm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#15803d"/></marker>
+  <marker id="cfg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/></marker>
+</defs>
+<style>
+  text { font-family: Arial, Helvetica, sans-serif; fill: #172334; }
+  .frame { fill: #f8fafc; stroke: #94a3b8; stroke-width: 2; }
+  .subframe { fill: #eef4fb; stroke: #a2b8d0; stroke-width: 2; }
+  .box { fill: #ffffff; stroke: #475569; stroke-width: 2; }
+  .title { font-size: 20px; font-weight: 700; }
+  .mode { font-size: 15px; font-style: italic; fill: #64748b; }
+  .label { font-size: 18px; font-weight: 700; text-anchor: middle; }
+  .detail { font-size: 14px; text-anchor: middle; fill: #475569; }
+  .edge-label { font-size: 14px; font-weight: 700; }
+  .page-label { fill: #1d4ed8; }
+  .stat-label { fill: #7e22ce; }
+  .irq-label { fill: #b45309; }
+  .cfg-label { fill: #64748b; }
+  .legend { font-size: 14px; }
+  .page { fill: none; stroke: #1d4ed8; stroke-width: 4; marker-end: url(#page-arrow); }
+  .stat { fill: none; stroke: #7e22ce; stroke-width: 4; marker-end: url(#stat-arrow); }
+  .irq { fill: none; stroke: #b45309; stroke-width: 4; marker-end: url(#irq-arrow); }
+  .mm { fill: none; stroke: #15803d; stroke-width: 4; marker-start: url(#mm-arrow); marker-end: url(#mm-arrow); }
+  .cfg { fill: none; stroke: #64748b; stroke-width: 2.5; stroke-dasharray: 7 6; marker-start: url(#cfg-arrow); marker-end: url(#cfg-arrow); }
+  .divider { stroke: #94a3b8; stroke-width: 2; stroke-dasharray: 10 8; }
+</style>
+<rect width="1200" height="1040" fill="#ffffff"/>
+
+<!-- Windows guest -->
+<rect x="40" y="20" width="1120" height="790" rx="12" class="frame"/>
+<text x="64" y="52" class="title">Windows guest</text>
+<text x="64" y="90" class="mode">User mode</text>
+<line x1="40" y1="200" x2="1160" y2="200" class="divider"/>
+<text x="64" y="226" class="mode">Kernel mode</text>
+
+<!-- blnsvr -->
+<rect x="400" y="70" width="440" height="100" rx="10" class="box"/>
+<text x="620" y="102" class="label">blnsvr.exe (BalloonService)</text>
+<text x="620" y="128" class="detail">CMemStat::Update: WMI + GlobalMemoryStatusEx</text>
+<text x="620" y="150" class="detail">CDevice::WriteLoop: overlapped WriteFile</text>
+
+<!-- balloon.sys -->
+<rect x="60" y="240" width="800" height="440" rx="12" class="subframe"/>
+<text x="84" y="272" class="title">balloon.sys (KMDF)</text>
+
+<rect x="80" y="290" width="340" height="100" rx="10" class="box"/>
+<text x="250" y="322" class="label">Device lifecycle</text>
+<text x="250" y="348" class="detail">BalloonDeviceAdd, PrepareHardware</text>
+<text x="250" y="370" class="detail">D0Entry / D0Exit, SurpriseRemoval</text>
+
+<rect x="500" y="290" width="340" height="100" rx="10" class="box"/>
+<text x="670" y="322" class="label">Memory statistics</text>
+<text x="670" y="348" class="detail">BalloonIoWrite (pending write)</text>
+<text x="670" y="370" class="detail">BalloonMemStats</text>
+
+<rect x="80" y="440" width="340" height="100" rx="10" class="box"/>
+<text x="250" y="472" class="label">Interrupt and DPC</text>
+<text x="250" y="498" class="detail">BalloonInterruptIsr</text>
+<text x="250" y="520" class="detail">BalloonInterruptDpc</text>
+
+<rect x="500" y="440" width="340" height="100" rx="10" class="box"/>
+<text x="670" y="472" class="label">Balloon size control</text>
+<text x="670" y="498" class="detail">BalloonRoutine worker thread</text>
+<text x="670" y="520" class="detail">BalloonFill / BalloonLeak / BalloonSetSize</text>
+
+<rect x="560" y="590" width="280" height="70" rx="10" class="box"/>
+<text x="700" y="618" class="label">Host notification</text>
+<text x="700" y="642" class="detail">BalloonTellHost</text>
+
+<!-- Windows memory manager -->
+<rect x="900" y="440" width="240" height="100" rx="10" class="box"/>
+<text x="1020" y="472" class="label">Windows memory</text>
+<text x="1020" y="494" class="label">manager</text>
+<text x="1020" y="520" class="detail">MmAllocatePagesForMdlEx</text>
+
+<!-- VirtIO library -->
+<rect x="60" y="720" width="800" height="70" rx="10" class="box"/>
+<text x="460" y="750" class="label">Shared VirtIO library (virtiolib_wdf.lib + virtiolib.lib)</text>
+<text x="460" y="774" class="detail">PCI transport, feature negotiation, virtqueues, device configuration access</text>
+
+<!-- Host -->
+<rect x="40" y="840" width="1120" height="180" rx="12" class="frame"/>
+<text x="64" y="872" class="title">Host</text>
+<rect x="60" y="890" width="800" height="110" rx="10" class="box"/>
+<text x="460" y="924" class="label">virtio-balloon PCI device (QEMU)</text>
+<text x="460" y="952" class="detail">config: num_pages (target), actual (reported by the driver)</text>
+<text x="460" y="976" class="detail">virtqueues: inflateq, deflateq, statsq (optional)</text>
+
+<!-- statistics path -->
+<path d="M 670 170 V 286" class="stat"/>
+<text x="682" y="252" class="edge-label stat-label">WriteFile(BALLOON_STAT[10])</text>
+<path d="M 840 330 H 1150 V 700 H 820 V 716" class="stat"/>
+<text x="985" y="690" class="edge-label stat-label">statsq</text>
+
+<!-- page path -->
+<path d="M 700 540 V 586" class="page"/>
+<path d="M 700 660 V 716" class="page"/>
+<text x="712" y="696" class="edge-label page-label">PFNs</text>
+<path d="M 600 790 V 886" class="page"/>
+<text x="612" y="842" class="edge-label page-label">notify</text>
+
+<!-- interrupts -->
+<path d="M 200 886 V 794" class="irq"/>
+<text x="212" y="842" class="edge-label irq-label">interrupt</text>
+<path d="M 200 720 V 544" class="irq"/>
+<text x="212" y="640" class="edge-label irq-label">MSI-X or INTx</text>
+<path d="M 420 490 H 496" class="irq"/>
+<text x="460" y="474" class="edge-label irq-label" text-anchor="middle">wake</text>
+<path d="M 380 440 V 418 H 560 V 394" class="irq"/>
+<text x="400" y="410" class="edge-label irq-label">stats requested</text>
+
+<!-- memory manager -->
+<path d="M 844 490 H 896" class="mm"/>
+
+<!-- configuration space -->
+<path d="M 520 544 V 716" class="cfg"/>
+<text x="508" y="625" class="edge-label cfg-label" text-anchor="end">read num_pages</text>
+<text x="508" y="645" class="edge-label cfg-label" text-anchor="end">write actual</text>
+
+<!-- legend -->
+<g transform="translate(900 890)">
+  <line x1="0" y1="10" x2="40" y2="10" stroke="#1d4ed8" stroke-width="4"/>
+  <text x="50" y="15" class="legend">balloon pages</text>
+  <line x1="0" y1="35" x2="40" y2="35" stroke="#7e22ce" stroke-width="4"/>
+  <text x="50" y="40" class="legend">memory statistics</text>
+  <line x1="0" y1="60" x2="40" y2="60" stroke="#b45309" stroke-width="4"/>
+  <text x="50" y="65" class="legend">interrupt / wake-up</text>
+  <line x1="0" y1="85" x2="40" y2="85" stroke="#15803d" stroke-width="4"/>
+  <text x="50" y="90" class="legend">page allocation</text>
+  <line x1="0" y1="110" x2="40" y2="110" stroke="#64748b" stroke-width="2.5" stroke-dasharray="7 6"/>
+  <text x="50" y="115" class="legend">configuration space</text>
+</g>
+</svg>
