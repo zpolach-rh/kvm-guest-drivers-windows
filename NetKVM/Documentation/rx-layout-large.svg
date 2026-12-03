@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 720" role="img" aria-labelledby="title desc">
+<title id="title">RX buffer layout for a frame larger than a page</title>
+<desc id="desc">Three memory diagrams of a header block and a data allocation. With SeparateTail enabled the frame tail is a second SG entry inside the header block. With SeparateTail disabled the tail is appended to the data allocation. When the tail does not fit in the header block the data allocation gets one more page.</desc>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/></marker></defs>
+<style>
+  text { font-family: Arial, Helvetica, sans-serif; fill: #172334; }
+  .title { font-size: 22px; font-weight: 700; }
+  .cap { font-size: 17px; font-weight: 700; }
+  .note { font-size: 14px; fill: #475569; }
+  .seg { font-size: 14px; font-weight: 700; text-anchor: middle; }
+  .segd { font-size: 12px; fill: #475569; text-anchor: middle; }
+  .off { font-size: 12px; fill: #475569; text-anchor: middle; }
+  .sg { font-size: 14px; font-weight: 700; text-anchor: middle; fill: #7c2d12; }
+  .sgd { font-size: 12px; text-anchor: middle; fill: #7c2d12; }
+  .hdr { fill: #dbeafe; stroke: #1d4ed8; stroke-width: 2; }
+  .ind { fill: #fef3c7; stroke: #b45309; stroke-width: 2; }
+  .dat { fill: #dcfce7; stroke: #15803d; stroke-width: 2; }
+  .eth { fill: #f3e8ff; stroke: #7e22ce; stroke-width: 2; }
+  .unu { fill: #f1f5f9; stroke: #94a3b8; stroke-width: 2; stroke-dasharray: 6 4; }
+  .box { fill: #f8fafc; stroke: #475569; stroke-width: 2; }
+  .dec { fill: #fff7ed; stroke: #b45309; stroke-width: 2; }
+  .res { fill: #dcfce7; stroke: #15803d; stroke-width: 2; }
+  .sgline { fill: none; stroke: #c2410c; stroke-width: 2.5; }
+  .arrow { fill: none; stroke: #475569; stroke-width: 2; marker-end: url(#a); }
+  .lbl { font-size: 13px; font-weight: 700; fill: #475569; }
+</style>
+<rect width="1100" height="720" fill="#fff"/>
+<text x="50" y="40" class="title">RX buffer layout when the frame spans several pages (hardware RSC)</text>
+<text x="50" y="64" class="note">Not to scale. Example: RSC, bAnyLayout == true, 12-byte header, payload = 65553 + 12 = 65565 B (16 pages + 29 B tail).</text>
+<text x="50" y="100" class="cap">Separate tail (bRxSeparateTail != 0)</text>
+<text x="60" y="118" class="lbl">Header block, PhysicalPages[0]</text>
+<text x="330" y="118" class="lbl">Data allocation, PhysicalPages[1]</text>
+<rect x="60" y="126" width="130" height="62" rx="0" class="ind"/>
+<text x="125.0" y="155.0" class="seg">Indirect area</text>
+<text x="125.0" y="172.0" class="segd">288 B</text>
+<text x="60" y="204" class="off" text-anchor="middle">0</text>
+<rect x="190" y="126" width="45" height="62" rx="0" class="dat"/>
+<text x="212.5" y="155.0" class="seg">tail</text>
+<text x="212.5" y="172.0" class="segd">29 B</text>
+<text x="190" y="204" class="off" text-anchor="middle">288</text>
+<rect x="235" y="126" width="65" height="62" rx="0" class="unu"/>
+<text x="267.5" y="155.0" class="seg">unused</text>
+<text x="267.5" y="172.0" class="segd">195 B</text>
+<text x="235" y="204" class="off" text-anchor="middle">317</text>
+<rect x="330" y="126" width="80" height="62" rx="0" class="hdr"/>
+<text x="370.0" y="155.0" class="seg">virtio hdr</text>
+<text x="370.0" y="172.0" class="segd">12 B</text>
+<text x="330" y="204" class="off" text-anchor="middle">0</text>
+<rect x="410" y="126" width="620" height="62" rx="0" class="dat"/>
+<text x="720.0" y="162.0" class="seg">Ethernet frame, first 65524 B</text>
+<text x="410" y="204" class="off" text-anchor="middle">12</text>
+<text x="300" y="204" class="off" text-anchor="middle">512</text>
+<text x="1030" y="204" class="off" text-anchor="middle">65536</text>
+<path d="M 332 222 L 332 228 L 1028 228 L 1028 222" class="sgline"/>
+<text x="680.0" y="246" class="sg">SG entry 0: length 65536 (16 pages)</text>
+<path d="M 192 222 L 192 228 L 233 228 L 233 222" class="sgline"/>
+<text x="212.5" y="246" class="sg">SG entry 1</text>
+<text x="212.5" y="261" class="sgd">offset 288, length 29</text>
+<text x="50" y="305" class="cap">Large single allocation (bRxSeparateTail == 0)</text>
+<text x="60" y="323" class="lbl">Header block, PhysicalPages[0]</text>
+<text x="330" y="323" class="lbl">Data allocation, PhysicalPages[1]</text>
+<rect x="60" y="331" width="130" height="62" rx="0" class="ind"/>
+<text x="125.0" y="360.0" class="seg">Indirect area</text>
+<text x="125.0" y="377.0" class="segd">288 B</text>
+<text x="60" y="409" class="off" text-anchor="middle">0</text>
+<rect x="190" y="331" width="110" height="62" rx="0" class="unu"/>
+<text x="245.0" y="360.0" class="seg">unused</text>
+<text x="245.0" y="377.0" class="segd">224 B</text>
+<text x="190" y="409" class="off" text-anchor="middle">288</text>
+<rect x="330" y="331" width="80" height="62" rx="0" class="hdr"/>
+<text x="370.0" y="360.0" class="seg">virtio hdr</text>
+<text x="370.0" y="377.0" class="segd">12 B</text>
+<text x="330" y="409" class="off" text-anchor="middle">0</text>
+<rect x="410" y="331" width="620" height="62" rx="0" class="dat"/>
+<text x="720.0" y="367.0" class="seg">Ethernet frame, 65553 B</text>
+<text x="410" y="409" class="off" text-anchor="middle">12</text>
+<text x="300" y="409" class="off" text-anchor="middle">512</text>
+<text x="1030" y="409" class="off" text-anchor="middle">65565</text>
+<path d="M 332 427 L 332 433 L 1028 433 L 1028 427" class="sgline"/>
+<text x="680.0" y="451" class="sg">SG entry 0: length 65565 (16 pages + 29 B)</text>
+<text x="50" y="510" class="cap">Tail page (the tail does not fit in the header block)</text>
+<text x="60" y="528" class="lbl">Header block, PhysicalPages[0]</text>
+<text x="330" y="528" class="lbl">Data allocation, PhysicalPages[1]</text>
+<rect x="60" y="536" width="160" height="62" rx="0" class="ind"/>
+<text x="140.0" y="565.0" class="seg">Indirect area</text>
+<text x="140.0" y="582.0" class="segd">ReserveForIndirectArea</text>
+<text x="60" y="614" class="off" text-anchor="middle">0</text>
+<rect x="220" y="536" width="80" height="62" rx="0" class="unu"/>
+<text x="260.0" y="572.0" class="seg">unused</text>
+<rect x="330" y="536" width="80" height="62" rx="0" class="hdr"/>
+<text x="370.0" y="572.0" class="seg">virtio hdr</text>
+<text x="330" y="614" class="off" text-anchor="middle">0</text>
+<rect x="410" y="536" width="500" height="62" rx="0" class="dat"/>
+<text x="660.0" y="565.0" class="seg">Ethernet frame</text>
+<text x="660.0" y="582.0" class="segd">payload / PAGE_SIZE pages</text>
+<rect x="910" y="536" width="120" height="62" rx="0" class="dat"/>
+<text x="970.0" y="565.0" class="seg">tail</text>
+<text x="970.0" y="582.0" class="segd">last page</text>
+<path d="M 332 632 L 332 638 L 1028 638 L 1028 632" class="sgline"/>
+<text x="680.0" y="656" class="sg">SG entry 0: (payload / PAGE_SIZE + 1) pages</text>
+<text x="60" y="690" class="note">ReserveForPacketTail == 0, so there is no tail SG entry. The header block is rounded up to a power of two.</text>
+</svg>

@@ -19,6 +19,21 @@ specific runtime behavior.
 4. [Driver compatibility](DRIVER_COMPATIBILITY.md) — Win10/Win11 build
    targets, compile-time NDIS gates, runtime version selection, Poll Mode
    availability, and the HCK/toolchain compatibility approach.
+5. [Receive (RX) path](RX_PATH.md) — receive buffer pool,
+   interrupt/DPC/Poll triggers, mergeable buffers, frame classification and
+   RSS steering, NBL indication, and buffer return.
+6. [Receive side scaling (RSS)](RSS.md) — NDIS capabilities and modes,
+   configuration, hashing and queue selection, device RSS configuration, and
+   transmit queue selection.
+7. [Buffer layouts](BUFFER_LAYOUTS.md) — virtio header variants, RX buffer
+   layout and SG entries (with diagrams), mergeable descriptors, and the TX
+   descriptor headers area.
+
+## Reference
+
+- [Vocabulary](VOCABULARY.md) — canonical terms, code names, and synonyms
+  (for example *queue pair* = `CPUPathBundle`). Check it when two names look
+  like the same thing, or one name looks like two.
 
 ## Diagnostics and package reference
 

@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 640" role="img" aria-labelledby="title desc">
+<title id="title">TX descriptor: headers area and scatter-gather list</title>
+<desc id="desc">The first 4096 bytes of a TX descriptor hold a VLAN header area, the virtio header, the Ethernet header and the IP headers. The SG list sent to the device takes these as one, two or four chunks depending on ANY_LAYOUT and on the VLAN tag, followed by the data chunks of the NET_BUFFER.</desc>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/></marker></defs>
+<style>
+  text { font-family: Arial, Helvetica, sans-serif; fill: #172334; }
+  .title { font-size: 22px; font-weight: 700; }
+  .cap { font-size: 17px; font-weight: 700; }
+  .note { font-size: 14px; fill: #475569; }
+  .seg { font-size: 14px; font-weight: 700; text-anchor: middle; }
+  .segd { font-size: 12px; fill: #475569; text-anchor: middle; }
+  .off { font-size: 12px; fill: #475569; text-anchor: middle; }
+  .sg { font-size: 14px; font-weight: 700; text-anchor: middle; fill: #7c2d12; }
+  .sgd { font-size: 12px; text-anchor: middle; fill: #7c2d12; }
+  .hdr { fill: #dbeafe; stroke: #1d4ed8; stroke-width: 2; }
+  .ind { fill: #fef3c7; stroke: #b45309; stroke-width: 2; }
+  .dat { fill: #dcfce7; stroke: #15803d; stroke-width: 2; }
+  .eth { fill: #f3e8ff; stroke: #7e22ce; stroke-width: 2; }
+  .unu { fill: #f1f5f9; stroke: #94a3b8; stroke-width: 2; stroke-dasharray: 6 4; }
+  .box { fill: #f8fafc; stroke: #475569; stroke-width: 2; }
+  .dec { fill: #fff7ed; stroke: #b45309; stroke-width: 2; }
+  .res { fill: #dcfce7; stroke: #15803d; stroke-width: 2; }
+  .sgline { fill: none; stroke: #c2410c; stroke-width: 2.5; }
+  .arrow { fill: none; stroke: #475569; stroke-width: 2; marker-end: url(#a); }
+  .lbl { font-size: 13px; font-weight: 700; fill: #475569; }
+</style>
+<rect width="1100" height="640" fill="#fff"/>
+<text x="50" y="40" class="title">TX descriptor: headers area and SG list (CTXDescriptor)</text>
+<text x="50" y="64" class="note">Not to scale. h = VirtioHeaderLength() = nVirtioHeaderSize, P = ParsedHeadersLength.</text>
+<text x="50" y="105" class="cap">Headers area: first PAGE_SIZE bytes of the descriptor memory (CTXHeaders::Initialize)</text>
+<rect x="60" y="125" width="120" height="62" rx="0" class="eth"/>
+<text x="120.0" y="154.0" class="seg">VLAN hdr</text>
+<text x="120.0" y="171.0" class="segd">4 of 8 B</text>
+<text x="60" y="203" class="off" text-anchor="middle">0</text>
+<rect x="180" y="125" width="120" height="62" rx="0" class="hdr"/>
+<text x="240.0" y="154.0" class="seg">virtio hdr</text>
+<text x="240.0" y="171.0" class="segd">h bytes</text>
+<text x="180" y="203" class="off" text-anchor="middle">8</text>
+<rect x="300" y="125" width="120" height="62" rx="0" class="eth"/>
+<text x="360.0" y="154.0" class="seg">Ethernet hdr</text>
+<text x="360.0" y="171.0" class="segd">14 B</text>
+<text x="300" y="203" class="off" text-anchor="middle">8 + h</text>
+<rect x="420" y="125" width="560" height="62" rx="0" class="eth"/>
+<text x="700.0" y="154.0" class="seg">IP headers</text>
+<text x="700.0" y="171.0" class="segd">up to the end of the area</text>
+<text x="420" y="203" class="off" text-anchor="middle">22 + h</text>
+<text x="980" y="203" class="off" text-anchor="middle">4096</text>
+<text x="60" y="229" class="note">With bUseIndirect a second PAGE_SIZE block follows: the indirect descriptor table (IndirectArea).</text>
+<text x="50" y="270" class="cap">bAnyLayout == true, TCI == 0 (no VLAN tag)</text>
+<rect x="60" y="284" width="420" height="54" rx="4" class="box"/>
+<text x="270.0" y="306" class="seg">virtio hdr + Ethernet hdr + IP headers</text>
+<text x="270.0" y="325" class="segd">one chunk, length h + P</text>
+<rect x="488" y="284" width="300" height="54" rx="4" class="dat"/>
+<text x="638.0" y="306" class="seg">data chunks</text>
+<text x="638.0" y="325" class="segd">MapDataToVirtioSGL</text>
+<text x="50" y="380" class="cap">bAnyLayout == false, TCI == 0 (no VLAN tag)</text>
+<rect x="60" y="394" width="170" height="54" rx="4" class="box"/>
+<text x="145.0" y="416" class="seg">virtio hdr</text>
+<text x="145.0" y="435" class="segd">length h</text>
+<rect x="238" y="394" width="250" height="54" rx="4" class="box"/>
+<text x="363.0" y="416" class="seg">Ethernet hdr + IP headers</text>
+<text x="363.0" y="435" class="segd">length P</text>
+<rect x="496" y="394" width="300" height="54" rx="4" class="dat"/>
+<text x="646.0" y="416" class="seg">data chunks</text>
+<text x="646.0" y="435" class="segd">MapDataToVirtioSGL</text>
+<text x="50" y="490" class="cap">TCI != 0 (VLAN tag), either value of bAnyLayout</text>
+<rect x="60" y="504" width="120" height="54" rx="4" class="box"/>
+<text x="120.0" y="526" class="seg">virtio hdr</text>
+<text x="120.0" y="545" class="segd">length h</text>
+<rect x="188" y="504" width="130" height="54" rx="4" class="box"/>
+<text x="253.0" y="526" class="seg">Ethernet hdr</text>
+<text x="253.0" y="545" class="segd">14 B</text>
+<rect x="326" y="504" width="130" height="54" rx="4" class="box"/>
+<text x="391.0" y="526" class="seg">VLAN hdr</text>
+<text x="391.0" y="545" class="segd">4 B: TCI + EthType</text>
+<rect x="464" y="504" width="160" height="54" rx="4" class="box"/>
+<text x="544.0" y="526" class="seg">IP headers</text>
+<text x="544.0" y="545" class="segd">P - 14 (omitted if P = 14)</text>
+<rect x="632" y="504" width="300" height="54" rx="4" class="dat"/>
+<text x="782.0" y="526" class="seg">data chunks</text>
+<text x="782.0" y="545" class="segd">MapDataToVirtioSGL</text>
+<text x="60" y="600" class="note">When the data does not fit in the remaining SG entries (HasRoom), the NET_BUFFER is copied first and MapCopyDataToVirtioSGL fills the data chunks.</text>
+</svg>

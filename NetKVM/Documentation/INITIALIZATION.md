@@ -78,7 +78,7 @@ an *eligibility threshold*, not a promise that a feature is active.
 
 | Capability | Windows / NDIS gate | NetKVM build and local gate | Host VirtIO gate | Result during initialization |
 | --- | --- | --- | --- | --- |
-| RSS and multiple RX/TX queues | RSS code starts at NDIS 6.20; NDIS 6.80 adds UDP hash capability reporting. | `PARANDIS_SUPPORT_RSS`; `*RSS`, queue count, CPUs, and MSI-X affect usable queues. | Multiple queue pairs need `CTRL_VQ` plus `MQ`, or validated device `RSS` on a modern device. `HASH_REPORT` is optional for device-supplied hashes. | Reports RSS capabilities and chooses the queue count that can actually be created. Device RSS and guest-side RSS are distinct paths. See `ParaNdis_InitializeContext` in [ParaNdis_Common.cpp](../Common/ParaNdis_Common.cpp) and `InitRSSCapabilities` in [ParaNdis6_RSS.cpp](../wlh/ParaNdis6_RSS.cpp). |
+| RSS and multiple queue pairs | RSS code starts at NDIS 6.20; NDIS 6.80 adds UDP hash capability reporting. | `PARANDIS_SUPPORT_RSS`; `*RSS`, queue count, CPUs, and MSI-X affect usable queues. | Multiple queue pairs need `CTRL_VQ` plus `MQ`, or validated device `RSS` on a modern device. `HASH_REPORT` is optional for device-supplied hashes. | Reports RSS capabilities and chooses the queue count that can actually be created. Device RSS and guest-side RSS are distinct paths. See `ParaNdis_InitializeContext` in [ParaNdis_Common.cpp](../Common/ParaNdis_Common.cpp) and `InitRSSCapabilities` in [ParaNdis6_RSS.cpp](../wlh/ParaNdis6_RSS.cpp). |
 | Receive segment coalescing (RSC) | NDIS 6.30. | `PARANDIS_SUPPORT_RSC` and local RSC settings. | `GUEST_CSUM` and the relevant `GUEST_TSO4` / `GUEST_TSO6` offer gate IPv4 / IPv6 support. `CTRL_VQ` plus `CTRL_GUEST_OFFLOADS` permit dynamic configuration; `RSC_EXT` is an additional device extension. | Initializes the RSC state and reports supported/default offloads. See `InitializeRSCState` in [ParaNdis_Common.cpp](../Common/ParaNdis_Common.cpp). |
 | UDP segmentation offload (USO) | NDIS 6.83; NDIS 6.84 adds the `SubMssFinalSegmentSupported` field. | `PARANDIS_SUPPORT_USO` and configured `*UsoIPv4` / `*UsoIPv6`. | Requires accepted `HOST_USO`; accepted `STANDBY` disables this path. | Clears unsupported USO settings or reports them through the appropriate `NDIS_OFFLOAD` revision. See `ParaNdis_InitializeContext` in [ParaNdis_Common.cpp](../Common/ParaNdis_Common.cpp) and `FillOffloadStructure` in [ParaNdis6_Oid.cpp](../wlh/ParaNdis6_Oid.cpp). |
 | TX checksum and large send offload (LSO) | Available in the NDIS 6.x offload interface; no new 6.83 gate. | Local checksum/LSO settings must request them. | TX checksum needs `CSUM`; LSO v4/v6 additionally needs `HOST_TSO4` / `HOST_TSO6`. | Removes unsupported options before reporting offload attributes. See `ParaNdis_InitializeContext` in [ParaNdis_Common.cpp](../Common/ParaNdis_Common.cpp). |
@@ -186,7 +186,7 @@ The adapter context is the main object to follow while reading the code:
 | `MiniportHandle`, `PciResources`, `IODevice` | NDIS adapter handle, mapped PCI resources, and VirtIO transport state. |
 | `u64HostFeatures`, `u64GuestFeatures` | Offered device feature bits and the subset selected by NetKVM. |
 | `bControlQueueSupported`, `bMultiQueue`, `bUseMergedBuffers`, `bUsingMSIX` | Decisions that determine available commands, queue topology, receive layout, and interrupt handling. |
-| `nHardwareQueues`, `nPathBundles`, `pPathBundles`, `CXPath` | Device-reported pair limit, active RX/TX pair count, allocated pairs, and optional control path. |
+| `nHardwareQueues`, `nPathBundles`, `pPathBundles`, `CXPath` | Device-reported queue pair limit, number of active queue pairs, the allocated `CPUPathBundle` array (one entry per active queue pair), and the optional control path. |
 | `MaxPacketSize`, `RxLayout`, `nVirtioHeaderSize`, `Offload`, `RSC` | Packet and buffer layout plus negotiated and configured offload behavior. |
 | `m_StateMachine`, `m_RxStateMachine`, `m_CxStateMachine` | Adapter and flow lifecycle after initialization. |
 
@@ -268,7 +268,7 @@ and `VIRTIO_NET_F_STATUS` and `VIRTIO_NET_F_CTRL_VQ` in
 | Link status and guest announce | `STATUS` enables reading link status; guest announce additionally requires `CTRL_VQ` and `GUEST_ANNOUNCE`. | Link state and announce handling become available only for the accepted combination. |
 | Control commands | `CTRL_VQ` must be offered. `CTRL_RX`, `CTRL_RX_EXTRA`, `CTRL_VLAN`, and `CTRL_MAC_ADDR` are selected only inside that branch. | RX filter, VLAN, and MAC control commands depend on the control queue. |
 | Mergeable RX buffers | Local `MergeableBuffers` must be nonzero and the device must offer `MRG_RXBUF`. | Selects the mergeable header/layout; otherwise the feature is left unacknowledged. |
-| Multiqueue | `CTRL_VQ` and `MQ` must be offered for `bMultiQueue` through the MQ path. Device RSS can also set `bMultiQueue` after RSS capability checks. | Allows more than one RX/TX pair, subject to CPU and interrupt limits. |
+| Multiqueue | `CTRL_VQ` and `MQ` must be offered for `bMultiQueue` through the MQ path. Device RSS can also set `bMultiQueue` after RSS capability checks. | Allows more than one queue pair, subject to CPU and interrupt limits. |
 | Device RSS/hash | Requires a control queue, modern device (`VERSION_1`), device offer of `RSS` or `HASH_REPORT`, and capability validation. | Stores device RSS limits and may accept `RSS` and/or `HASH_REPORT`. |
 | TX checksum and LSO | Configured TCP/UDP TX checksum options are gated by device `CSUM`; TX LSO v4/v6 additionally tests `HOST_TSO4`/`HOST_TSO6`. | Unsupported offload settings are removed from the effective configuration. |
 | RX checksum and RSC | `GUEST_CSUM` is accepted when offered; RSC setup exits early without it. Dynamic RSC additionally needs `CTRL_VQ` and `CTRL_GUEST_OFFLOADS`. | Determines receive checksum/RSC support and later control commands. |
@@ -343,13 +343,14 @@ See `ParaNdis6_Initialize` in [ParaNdis6_Driver.cpp](../wlh/ParaNdis6_Driver.cpp
 `ParaNdis_FinishSpecificInitialization` in [ParaNdis6_Impl.cpp](../wlh/ParaNdis6_Impl.cpp),
 and `ParaNdis6_GetRegistrationOffloadInfo` in [ParaNdis6_Oid.cpp](../wlh/ParaNdis6_Oid.cpp).
 
-`nHardwareQueues` is the device-reported maximum number of RX/TX pairs (or
+`nHardwareQueues` is the device-reported maximum number of queue pairs (or
 one when multiqueue is unavailable). `nPathBundles` is the number this driver
-actually creates. Without MSI-X it uses one pair. With MSI-X and multiqueue,
+actually creates (the active queue pairs; each is a `CPUPathBundle`). Without
+MSI-X it uses one pair. With MSI-X and multiqueue,
 `DetermineQueueNumber` limits the count by the device's pair limit, CPU
 count, and available message vectors; one- or two-message cases fall back
 to one pair. The code reserves memory for `2 * nHardwareQueues + 2`
-virtqueues. For bundle `i`, RX uses index `2*i` and TX uses `2*i+1`; the
+virtqueues. For queue pair `i`, RX uses index `2*i` and TX uses `2*i+1`; the
 optional control path uses `2*nHardwareQueues`. See
 `DetermineQueueNumber` and `ParaNdis_VirtIONetInit` in
 [ParaNdis_Common.cpp](../Common/ParaNdis_Common.cpp),
@@ -391,7 +392,7 @@ Questions for the next code-reading pass:
 3. Which initial device configuration writes occur on legacy transport
    versus modern transport? Trace `InitializeMAC`, `SetDeviceMAC`, and
    `ParaNdis_UpdateMAC`.
-4. How are queue-pair and offload configuration failures reported during
+4. How are queue pair and offload configuration failures reported during
    `ParaNdis_DeviceEnterD0`? Trace the return values of its control
    commands and the final NDIS initialization status.
 

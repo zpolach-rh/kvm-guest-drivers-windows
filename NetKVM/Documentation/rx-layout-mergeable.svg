@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 560" role="img" aria-labelledby="title desc">
+<title id="title">Mergeable RX buffers</title>
+<desc id="desc">A mergeable descriptor is one 4096-byte page with the virtio header at the start and one SG entry. A frame of several buffers is assembled from the first page and the data-only pages of the following buffers, chained by their FullPageMDL.</desc>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/></marker></defs>
+<style>
+  text { font-family: Arial, Helvetica, sans-serif; fill: #172334; }
+  .title { font-size: 22px; font-weight: 700; }
+  .cap { font-size: 17px; font-weight: 700; }
+  .note { font-size: 14px; fill: #475569; }
+  .seg { font-size: 14px; font-weight: 700; text-anchor: middle; }
+  .segd { font-size: 12px; fill: #475569; text-anchor: middle; }
+  .off { font-size: 12px; fill: #475569; text-anchor: middle; }
+  .sg { font-size: 14px; font-weight: 700; text-anchor: middle; fill: #7c2d12; }
+  .sgd { font-size: 12px; text-anchor: middle; fill: #7c2d12; }
+  .hdr { fill: #dbeafe; stroke: #1d4ed8; stroke-width: 2; }
+  .ind { fill: #fef3c7; stroke: #b45309; stroke-width: 2; }
+  .dat { fill: #dcfce7; stroke: #15803d; stroke-width: 2; }
+  .eth { fill: #f3e8ff; stroke: #7e22ce; stroke-width: 2; }
+  .unu { fill: #f1f5f9; stroke: #94a3b8; stroke-width: 2; stroke-dasharray: 6 4; }
+  .box { fill: #f8fafc; stroke: #475569; stroke-width: 2; }
+  .dec { fill: #fff7ed; stroke: #b45309; stroke-width: 2; }
+  .res { fill: #dcfce7; stroke: #15803d; stroke-width: 2; }
+  .sgline { fill: none; stroke: #c2410c; stroke-width: 2.5; }
+  .arrow { fill: none; stroke: #475569; stroke-width: 2; marker-end: url(#a); }
+  .lbl { font-size: 13px; font-weight: 700; fill: #475569; }
+</style>
+<rect width="1100" height="560" fill="#fff"/>
+<text x="50" y="40" class="title">Mergeable RX buffers (VIRTIO_NET_F_MRG_RXBUF)</text>
+<text x="50" y="64" class="note">Not to scale. Used when bUseMergedBuffers &amp;&amp; bAnyLayout &amp;&amp; TotalAllocationsPerBuffer &gt; 1.</text>
+<text x="50" y="105" class="cap">One descriptor: CreateMergeableRxDescriptorOnInit</text>
+<rect x="60" y="125" width="130" height="62" rx="0" class="hdr"/>
+<text x="125.0" y="154.0" class="seg">virtio hdr</text>
+<text x="125.0" y="171.0" class="segd">nVirtioHeaderSize</text>
+<text x="60" y="203" class="off" text-anchor="middle">0</text>
+<rect x="190" y="125" width="820" height="62" rx="0" class="dat"/>
+<text x="600.0" y="161.0" class="seg">Ethernet frame (or its part)</text>
+<text x="190" y="203" class="off" text-anchor="middle">nVirtioHeaderSize</text>
+<text x="940" y="203" class="off" text-anchor="middle">4096</text>
+<path d="M 62 219 L 62 225 L 1008 225 L 1008 219" class="sgline"/>
+<text x="535.0" y="243" class="sg">SG entry 0: offset 0, length 4096 (PAGE_SIZE)</text>
+<text x="60" y="272" class="note">NumPages = 1, HeaderPage = 0, FirstRxDataPage = 0, DataStartOffset = nVirtioHeaderSize. FullPageMDL covers the whole page.</text>
+<text x="50" y="330" class="cap">One frame in three buffers: AssembleMergedPacket (num_buffers = 3 in the header of buffer 1)</text>
+<text x="60" y="349" class="lbl">Buffer 1 (first descriptor), PhysicalPages[0]</text>
+<text x="400" y="349" class="lbl">Buffer 2, PhysicalPages[1]</text>
+<text x="740" y="349" class="lbl">Buffer 3, PhysicalPages[2]</text>
+<rect x="60" y="355" width="90" height="62" rx="0" class="hdr"/>
+<text x="105.0" y="391.0" class="seg">virtio hdr</text>
+<rect x="150" y="355" width="210" height="62" rx="0" class="dat"/>
+<text x="255.0" y="391.0" class="seg">data</text>
+<rect x="400" y="355" width="300" height="62" rx="0" class="dat"/>
+<text x="550.0" y="391.0" class="seg">data only, from offset 0</text>
+<rect x="740" y="355" width="200" height="62" rx="0" class="dat"/>
+<text x="840.0" y="391.0" class="seg">data</text>
+<rect x="940" y="355" width="100" height="62" rx="0" class="unu"/>
+<text x="990.0" y="391.0" class="seg">unused</text>
+<text x="550.0" y="435" class="off" text-anchor="middle">length = BufferActualLengths[1]</text>
+<text x="840" y="435" class="off" text-anchor="middle">length = BufferActualLengths[2]</text>
+<text x="60" y="472" class="cap">MDL chain: Holder → FullPageMDL of buffer 2 → FullPageMDL of buffer 3</text>
+<text x="60" y="500" class="note">The first descriptor keeps the later descriptors in MergedBuffers[] (at most VIRTIO_NET_MAX_MRG_BUFS - 1 = 16) and the pages in PhysicalPages[].</text>
+<text x="60" y="522" class="note">num_buffers = 0 or more than VIRTIO_NET_MAX_MRG_BUFS (17) is treated as a protocol violation (see RX_PATH.md).</text>
+</svg>

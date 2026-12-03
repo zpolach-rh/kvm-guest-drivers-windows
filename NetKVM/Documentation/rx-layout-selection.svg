@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1230 720" role="img" aria-labelledby="title desc">
+<title id="title">How an RX buffer layout is chosen</title>
+<desc id="desc">Decision flow: a mergeable descriptor if mergeable buffers, ANY_LAYOUT and more than one allocation per buffer; otherwise an ordinary descriptor whose header placement depends on ANY_LAYOUT and whose payload tail placement depends on whether it fits in the header block and on SeparateTail.</desc>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/></marker></defs>
+<style>
+  text { font-family: Arial, Helvetica, sans-serif; fill: #172334; }
+  .title { font-size: 22px; font-weight: 700; }
+  .cap { font-size: 17px; font-weight: 700; }
+  .note { font-size: 14px; fill: #475569; }
+  .seg { font-size: 14px; font-weight: 700; text-anchor: middle; }
+  .segd { font-size: 12px; fill: #475569; text-anchor: middle; }
+  .off { font-size: 12px; fill: #475569; text-anchor: middle; }
+  .sg { font-size: 14px; font-weight: 700; text-anchor: middle; fill: #7c2d12; }
+  .sgd { font-size: 12px; text-anchor: middle; fill: #7c2d12; }
+  .hdr { fill: #dbeafe; stroke: #1d4ed8; stroke-width: 2; }
+  .ind { fill: #fef3c7; stroke: #b45309; stroke-width: 2; }
+  .dat { fill: #dcfce7; stroke: #15803d; stroke-width: 2; }
+  .eth { fill: #f3e8ff; stroke: #7e22ce; stroke-width: 2; }
+  .unu { fill: #f1f5f9; stroke: #94a3b8; stroke-width: 2; stroke-dasharray: 6 4; }
+  .box { fill: #f8fafc; stroke: #475569; stroke-width: 2; }
+  .dec { fill: #fff7ed; stroke: #b45309; stroke-width: 2; }
+  .res { fill: #dcfce7; stroke: #15803d; stroke-width: 2; }
+  .sgline { fill: none; stroke: #c2410c; stroke-width: 2.5; }
+  .arrow { fill: none; stroke: #475569; stroke-width: 2; marker-end: url(#a); }
+  .lbl { font-size: 13px; font-weight: 700; fill: #475569; }
+</style>
+<rect width="1230" height="720" fill="#fff"/>
+<text x="50" y="40" class="title">How the RX buffer layout is chosen</text>
+<rect x="300" y="70" width="300" height="46" rx="6" class="box"/>
+<text x="450.0" y="98.0" class="seg">CParaNdisRX::CreateRxDescriptorOnInit</text>
+<path d="M 450 116 L 450 140" class="arrow"/>
+<path d="M 450 142 L 650 200 L 450 258 L 250 200 Z" class="dec"/>
+<text x="450" y="196" class="seg">bUseMergedBuffers &amp;&amp; bAnyLayout</text>
+<text x="450" y="214" class="seg">&amp;&amp; TotalAllocationsPerBuffer &gt; 1 ?</text>
+<path d="M 650 200 L 740 200" class="arrow"/>
+<text x="695" y="192" class="lbl" text-anchor="middle">yes</text>
+<rect x="740" y="172" width="330" height="56" rx="6" class="res"/>
+<text x="905.0" y="187.0" class="seg">Mergeable buffer</text>
+<text x="905.0" y="205.0" class="segd">one 4 KiB page, one SG entry</text>
+<text x="905.0" y="221.0" class="segd">rx-layout-mergeable.svg</text>
+<path d="M 450 258 L 450 290 M 252 290 L 647 290 M 252 290 L 252 312 M 647 290 L 647 312" class="arrow" style="marker-end:none"/>
+<path d="M 252 300 L 252 312" class="arrow"/>
+<path d="M 647 300 L 647 312" class="arrow"/>
+<text x="462" y="282" class="lbl">no: ordinary descriptor, shaped by RxLayout (PrepareRXLayout)</text>
+<rect x="60" y="312" width="385" height="66" rx="6" class="box"/>
+<text x="252.5" y="341.0" class="seg">bAnyLayout == true</text>
+<text x="252.5" y="359.0" class="segd">ReserveForHeader = 0, the virtio header is the first bytes of the data</text>
+<rect x="455" y="312" width="385" height="66" rx="6" class="box"/>
+<text x="647.5" y="341.0" class="seg">bAnyLayout == false</text>
+<text x="647.5" y="359.0" class="segd">ReserveForHeader = 32, the virtio header has its own SG entry</text>
+<text x="852" y="350" class="note">rx-layout-single-block.svg</text>
+<path d="M 252 378 L 252 402 L 647 402 M 647 378 L 647 402" class="arrow" style="marker-end:none"/>
+<path d="M 450 402 L 450 428" class="arrow"/>
+<path d="M 450 428 L 680 490 L 450 552 L 220 490 Z" class="dec"/>
+<text x="450" y="486" class="seg">ReserveForHeader + ReserveForIndirectArea</text>
+<text x="450" y="504" class="seg">+ tail ≤ PAGE_SIZE ?</text>
+<path d="M 220 490 L 190 490 L 190 590" class="arrow"/>
+<text x="205" y="482" class="lbl" text-anchor="middle">no</text>
+<rect x="40" y="590" width="300" height="80" rx="6" class="res"/>
+<text x="190.0" y="617.0" class="seg">Tail page</text>
+<text x="190.0" y="635.0" class="segd">one more data page,</text>
+<text x="190.0" y="651.0" class="segd">ReserveForPacketTail == 0</text>
+<path d="M 680 490 L 720 490" class="arrow"/>
+<text x="700" y="482" class="lbl" text-anchor="middle">yes</text>
+<path d="M 860 428 L 1000 490 L 860 552 L 720 490 Z" class="dec"/>
+<text x="860" y="486" class="seg">bRxSeparateTail == 0, tail &gt; 0,</text>
+<text x="860" y="504" class="seg">more than one allocation ?</text>
+<path d="M 860 552 L 860 590" class="arrow"/>
+<text x="872" y="576" class="lbl">yes</text>
+<rect x="730" y="590" width="235" height="80" rx="6" class="res"/>
+<text x="847.5" y="617.0" class="seg">Large single allocation</text>
+<text x="847.5" y="635.0" class="segd">tail appended to the</text>
+<text x="847.5" y="651.0" class="segd">data allocation</text>
+<path d="M 1000 490 L 1090 490 L 1090 590" class="arrow"/>
+<text x="1045" y="482" class="lbl" text-anchor="middle">no</text>
+<rect x="985" y="590" width="210" height="80" rx="6" class="res"/>
+<text x="1090.0" y="617.0" class="seg">Single-allocation buffer</text>
+<text x="1090.0" y="635.0" class="segd">or Separate tail:</text>
+<text x="1090.0" y="651.0" class="segd">tail in the header block</text>
+<text x="40" y="700" class="note">rx-layout-large.svg shows the three tail placements for a frame that spans several pages.</text>
+</svg>

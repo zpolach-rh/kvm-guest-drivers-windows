@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1140 470" role="img" aria-labelledby="title desc">
+<title id="title">Ring descriptors with and without indirect descriptors</title>
+<desc id="desc">Without indirect descriptors a buffer with three SG entries occupies three chained ring descriptors. With indirect descriptors it occupies one ring descriptor that points at the indirect area in the buffer, which holds three descriptors that point at the three memory pieces.</desc>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/></marker></defs>
+<style>
+  text { font-family: Arial, Helvetica, sans-serif; fill: #172334; }
+  .title { font-size: 22px; font-weight: 700; }
+  .cap { font-size: 17px; font-weight: 700; }
+  .note { font-size: 14px; fill: #475569; }
+  .seg { font-size: 14px; font-weight: 700; text-anchor: middle; }
+  .segd { font-size: 12px; fill: #475569; text-anchor: middle; }
+  .off { font-size: 12px; fill: #475569; text-anchor: middle; }
+  .sg { font-size: 14px; font-weight: 700; text-anchor: middle; fill: #7c2d12; }
+  .sgd { font-size: 12px; text-anchor: middle; fill: #7c2d12; }
+  .hdr { fill: #dbeafe; stroke: #1d4ed8; stroke-width: 2; }
+  .ind { fill: #fef3c7; stroke: #b45309; stroke-width: 2; }
+  .dat { fill: #dcfce7; stroke: #15803d; stroke-width: 2; }
+  .eth { fill: #f3e8ff; stroke: #7e22ce; stroke-width: 2; }
+  .unu { fill: #f1f5f9; stroke: #94a3b8; stroke-width: 2; stroke-dasharray: 6 4; }
+  .box { fill: #f8fafc; stroke: #475569; stroke-width: 2; }
+  .dec { fill: #fff7ed; stroke: #b45309; stroke-width: 2; }
+  .res { fill: #dcfce7; stroke: #15803d; stroke-width: 2; }
+  .sgline { fill: none; stroke: #c2410c; stroke-width: 2.5; }
+  .arrow { fill: none; stroke: #475569; stroke-width: 2; marker-end: url(#a); }
+  .lbl { font-size: 13px; font-weight: 700; fill: #475569; }
+</style>
+<rect width="1140" height="470" fill="#fff"/>
+<text x="50" y="40" class="title">One RX buffer with three SG entries in a split ring</text>
+<text x="50" y="90" class="cap">bUseIndirect == false</text>
+<text x="50" y="112" class="note">One ring descriptor per SG entry: 3 ring descriptors</text>
+<text x="60" y="150" class="lbl">Ring (virtqueue)</text>
+<text x="330" y="150" class="lbl">Memory</text>
+<rect x="60" y="165" width="190" height="56" rx="4" class="box"/>
+<text x="155.0" y="191.0" class="seg">ring descriptor</text>
+<text x="155.0" y="208.0" class="segd">flags = NEXT | WRITE</text>
+<rect x="330" y="165" width="170" height="56" rx="4" class="dat"/>
+<text x="415.0" y="191.0" class="seg">SG entry 0</text>
+<text x="415.0" y="208.0" class="segd">physAddr, length</text>
+<path d="M 250 193 L 330 193" class="arrow"/>
+<rect x="60" y="245" width="190" height="56" rx="4" class="box"/>
+<text x="155.0" y="271.0" class="seg">ring descriptor</text>
+<text x="155.0" y="288.0" class="segd">flags = NEXT | WRITE</text>
+<rect x="330" y="245" width="170" height="56" rx="4" class="dat"/>
+<text x="415.0" y="271.0" class="seg">SG entry 1</text>
+<text x="415.0" y="288.0" class="segd">physAddr, length</text>
+<path d="M 250 273 L 330 273" class="arrow"/>
+<rect x="60" y="325" width="190" height="56" rx="4" class="box"/>
+<text x="155.0" y="351.0" class="seg">ring descriptor</text>
+<text x="155.0" y="368.0" class="segd">flags = WRITE</text>
+<rect x="330" y="325" width="170" height="56" rx="4" class="dat"/>
+<text x="415.0" y="351.0" class="seg">SG entry 2</text>
+<text x="415.0" y="368.0" class="segd">physAddr, length</text>
+<path d="M 250 353 L 330 353" class="arrow"/>
+<path d="M 155 221 L 155 245" class="arrow"/>
+<text x="165" y="237" class="lbl">next</text>
+<path d="M 155 301 L 155 325" class="arrow"/>
+<text x="165" y="317" class="lbl">next</text>
+<text x="590" y="90" class="cap">bUseIndirect == true</text>
+<text x="590" y="112" class="note">One ring descriptor points at the indirect area: 1 ring descriptor</text>
+<text x="600" y="150" class="lbl">Ring (virtqueue)</text>
+<text x="790" y="150" class="lbl">Indirect area, in the buffer</text>
+<text x="1000" y="150" class="lbl">Memory</text>
+<rect x="600" y="245" width="160" height="56" rx="4" class="box"/>
+<text x="680.0" y="271.0" class="seg">ring descriptor</text>
+<text x="680.0" y="288.0" class="segd">flags = INDIRECT</text>
+<rect x="790" y="165" width="170" height="216" rx="4" class="ind"/>
+<rect x="800" y="165" width="150" height="56" rx="4" class="box"/>
+<text x="875.0" y="189" class="seg">vring_desc 0</text>
+<text x="875.0" y="207" class="segd">flags = NEXT | WRITE</text>
+<rect x="1000" y="165" width="110" height="56" rx="4" class="dat"/>
+<text x="1055.0" y="198.0" class="seg">SG 0</text>
+<path d="M 950 193 L 1000 193" class="arrow"/>
+<rect x="800" y="245" width="150" height="56" rx="4" class="box"/>
+<text x="875.0" y="269" class="seg">vring_desc 1</text>
+<text x="875.0" y="287" class="segd">flags = NEXT | WRITE</text>
+<rect x="1000" y="245" width="110" height="56" rx="4" class="dat"/>
+<text x="1055.0" y="278.0" class="seg">SG 1</text>
+<path d="M 950 273 L 1000 273" class="arrow"/>
+<rect x="800" y="325" width="150" height="56" rx="4" class="box"/>
+<text x="875.0" y="349" class="seg">vring_desc 2</text>
+<text x="875.0" y="367" class="segd">flags = WRITE</text>
+<rect x="1000" y="325" width="110" height="56" rx="4" class="dat"/>
+<text x="1055.0" y="358.0" class="seg">SG 2</text>
+<path d="M 950 353 L 1000 353" class="arrow"/>
+<path d="M 760 273 L 790 273" class="arrow"/>
+<text x="50" y="430" class="note">Ring descriptors used per buffer = number of SG entries without indirect descriptors, 1 with them.</text>
+<text x="50" y="452" class="note">On a split ring the indirect area is used only for a buffer with more than one SG entry.</text>
+</svg>

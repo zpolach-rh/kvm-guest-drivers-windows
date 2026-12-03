@@ -5,6 +5,13 @@ responsibilities are to manage the adapter, exchange network packets with NDIS,
 and access the device through VirtIO queues. The diagram below groups the code
 by functional responsibility and marks the main TX and RX directions.
 
+## Terminology
+
+The main structural unit is the **queue pair**: one RX virtqueue and one TX
+virtqueue handled together (`CPUPathBundle` in the code). An adapter has one
+or more queue pairs and, optionally, one control queue shared by all of them.
+Other terms and their aliases are listed in the [vocabulary](VOCABULARY.md).
+
 ## Functional blocks
 
 ![NetKVM functional block architecture](architecture.svg)
@@ -19,7 +26,7 @@ host side.
 | Block | Responsibility | Start reading |
 | --- | --- | --- |
 | Initialization and lifecycle | Register NDIS callbacks, create and stop the adapter, discover PCI resources, negotiate device features, and create queue pairs. | `DriverEntry` and `ParaNdis6_Initialize` in [ParaNdis6_Driver.cpp](../wlh/ParaNdis6_Driver.cpp); `ParaNdis_InitializeContext` and `ParaNdis_FinishInitialization` in [ParaNdis_Common.cpp](../Common/ParaNdis_Common.cpp) |
-| Common core and adapter state | Hold shared configuration, device state, queue bundles, and helper routines used by other blocks. | `PARANDIS_ADAPTER` and `CPUPathBundle` in [ndis56common.h](../Common/ndis56common.h); `ParaNdis_DeviceEnterD0` in [ParaNdis_Common.cpp](../Common/ParaNdis_Common.cpp); `CNdisRWLock::Create` in [ParaNdis_Util.cpp](../Common/ParaNdis_Util.cpp) |
+| Common core and adapter state | Hold shared configuration, device state, the queue pairs (`CPUPathBundle`), and helper routines used by other blocks. | `PARANDIS_ADAPTER` and `CPUPathBundle` in [ndis56common.h](../Common/ndis56common.h); `ParaNdis_DeviceEnterD0` in [ParaNdis_Common.cpp](../Common/ParaNdis_Common.cpp); `CNdisRWLock::Create` in [ParaNdis_Util.cpp](../Common/ParaNdis_Util.cpp) |
 | RX path | Allocate and recycle receive buffers, process completed RX virtqueue entries, and indicate NBLs to NDIS. | `CParaNdisRX::ProcessRxRing` in [ParaNdis_RX.cpp](../Common/ParaNdis_RX.cpp); `ProcessReceiveQueue` in [ParaNdis_Common.cpp](../Common/ParaNdis_Common.cpp) |
 | TX path | Accept NBLs from NDIS, map their buffers for DMA, submit them to a TX virtqueue, and complete sends. | `CParaNdisTX::Send` in [ParaNdis_TX.cpp](../Common/ParaNdis_TX.cpp); `CTXVirtQueue::SubmitPacket` in [ParaNdis_VirtQueue.cpp](../Common/ParaNdis_VirtQueue.cpp) |
 | OID and control path | Handle NDIS configuration requests and send supported device commands through the optional control virtqueue. | `ParaNdis6_OidRequest` in [ParaNdis6_Oid.cpp](../wlh/ParaNdis6_Oid.cpp); `ParaNdis_OidQueryCommon` in [ParaNdis_Oid.cpp](../Common/ParaNdis_Oid.cpp); `CParaNdisCX::SendControlMessage` in [ParaNdis_CX.cpp](../Common/ParaNdis_CX.cpp) |
