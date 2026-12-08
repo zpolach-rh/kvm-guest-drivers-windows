@@ -136,7 +136,7 @@ others are NetKVM-specific. Defaults can differ between the INF
 | **Flow** | `CFlowStateMachine`, `m_RxStateMachine`, `m_CxStateMachine` | A data stream that can be started and stopped: RX, TX, or control. "Outstanding items" are NBLs that NDIS still holds. |
 | **Adapter states** | `Paused`, `Running`, `Suspended`, `FastSuspend` | See [POWER_MANAGEMENT.md](POWER_MANAGEMENT.md). |
 | **Failover / standby** | `VIRTIO_NET_F_STANDBY`, `ParaNdis_Protocol.cpp` | "SR-IOV failover". In NetKVM source "protocol" means an **NDIS protocol edge that binds to the SR-IOV virtual function**, not a network protocol. |
-| **Fail the adapter** | `_PARANDIS_ADAPTER::FailAdapter`, `bAdapterFailed` | Report an unrecoverable device error (Code 43) and stop touching the rings. |
+| **Fail the adapter** | `_PARANDIS_ADAPTER::FailAdapter`, `bAdapterFailed` | Enter the permanent failed state for any unrecoverable error: set `bAdapterFailed`, stop the RX/TX/CX paths, and ask NDIS to remove the miniport. See [Failed adapter](ARCHITECTURE.md#failed-adapter). |
 
 ## Name quick index
 

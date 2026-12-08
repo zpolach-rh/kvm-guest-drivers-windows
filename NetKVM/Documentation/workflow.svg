@@ -53,6 +53,6 @@
 <text x="718" y="300" class="event">PowerOff</text>
 <text x="940" y="300" class="event">PowerOn</text>
 <text x="60" y="540" class="note">Orange arrows: NDIS device-power request (non-D0 / D0), also used during reset.</text>
-<text x="60" y="570" class="note">Shutdown, SurpriseRemoved, and NeedsReset are exceptional states described below.</text>
+<text x="60" y="570" class="note">Shutdown, SurpriseRemoved, and NeedsReset are exceptional states; a failed adapter (bAdapterFailed) is described below.</text>
 <text x="60" y="602" class="note">“Context destroyed” is an endpoint, not a CMiniportStateMachine enum value.</text>
 </svg>
