@@ -78,7 +78,8 @@ an *eligibility threshold*, not a promise that a feature is active.
 
 | Capability | Windows / NDIS gate | NetKVM build and local gate | Host VirtIO gate | Result during initialization |
 | --- | --- | --- | --- | --- |
-| RSS and multiple queue pairs | RSS code starts at NDIS 6.20; NDIS 6.80 adds UDP hash capability reporting. | `PARANDIS_SUPPORT_RSS`; `*RSS`, queue count, CPUs, and MSI-X affect usable queues. | Multiple queue pairs need `CTRL_VQ` plus `MQ`, or validated device `RSS` on a modern device. `HASH_REPORT` is optional for device-supplied hashes. | Reports RSS capabilities and chooses the queue count that can actually be created. Device RSS and guest-side RSS are distinct paths. See `ParaNdis_InitializeContext` in [ParaNdis_Common.cpp](../Common/ParaNdis_Common.cpp) and `InitRSSCapabilities` in [ParaNdis6_RSS.cpp](../wlh/ParaNdis6_RSS.cpp). |
+| Multiple queue pairs | None; queue pairs are a NetKVM structure. | `PARANDIS_SUPPORT_RSS` (without it `DetermineQueueNumber` never returns more than 1); MSI-X (`bUsingMSIX`), the number of MSI-X messages, and the CPU count. `*RSS` and `*NumRssQueues` have no effect. | `CTRL_VQ` plus `MQ`, or an accepted device `RSS`; `max_virtqueue_pairs` gives the device limit. | Sets `bMultiQueue`, `nHardwareQueues`, and `nPathBundles`. See `ParaNdis_InitializeContext` and `DetermineQueueNumber` in [ParaNdis_Common.cpp](../Common/ParaNdis_Common.cpp). |
+| RSS | RSS code starts at NDIS 6.20; NDIS 6.80 adds UDP hash capability reporting. | `PARANDIS_SUPPORT_RSS`; `*RSS` (`bRSSOffloadSupported`); `*NumRssQueues` (`RSSMaxQueuesNumber`). | None required: without device features the driver hashes and steers in software. Optional: `RSS` (device steers; needs `CTRL_VQ`, `VERSION_1`, and validated capabilities) and `HASH_REPORT` (device reports the hash). | Reports RSS capabilities to NDIS and sets `bRSSSupportedByDevice` and `bHashReportedByDevice`. See `InitRSSCapabilities` in [ParaNdis6_RSS.cpp](../wlh/ParaNdis6_RSS.cpp) and [RSS.md](RSS.md). |
 | Receive segment coalescing (RSC) | NDIS 6.30. | `PARANDIS_SUPPORT_RSC` and local RSC settings. | `GUEST_CSUM` and the relevant `GUEST_TSO4` / `GUEST_TSO6` offer gate IPv4 / IPv6 support. `CTRL_VQ` plus `CTRL_GUEST_OFFLOADS` permit dynamic configuration; `RSC_EXT` is an additional device extension. | Initializes the RSC state and reports supported/default offloads. See `InitializeRSCState` in [ParaNdis_Common.cpp](../Common/ParaNdis_Common.cpp). |
 | UDP segmentation offload (USO) | NDIS 6.83; NDIS 6.84 adds the `SubMssFinalSegmentSupported` field. | `PARANDIS_SUPPORT_USO` and configured `*UsoIPv4` / `*UsoIPv6`. | Requires accepted `HOST_USO`; accepted `STANDBY` disables this path. | Clears unsupported USO settings or reports them through the appropriate `NDIS_OFFLOAD` revision. See `ParaNdis_InitializeContext` in [ParaNdis_Common.cpp](../Common/ParaNdis_Common.cpp) and `FillOffloadStructure` in [ParaNdis6_Oid.cpp](../wlh/ParaNdis6_Oid.cpp). |
 | TX checksum and large send offload (LSO) | Available in the NDIS 6.x offload interface; no new 6.83 gate. | Local checksum/LSO settings must request them. | TX checksum needs `CSUM`; LSO v4/v6 additionally needs `HOST_TSO4` / `HOST_TSO6`. | Removes unsupported options before reporting offload attributes. See `ParaNdis_InitializeContext` in [ParaNdis_Common.cpp](../Common/ParaNdis_Common.cpp). |
@@ -349,8 +350,9 @@ actually creates (the active queue pairs; each is a `CPUPathBundle`). Without
 MSI-X it uses one pair. With MSI-X and multiqueue,
 `DetermineQueueNumber` limits the count by the device's pair limit, CPU
 count, and available message vectors; one- or two-message cases fall back
-to one pair. The code reserves memory for `2 * nHardwareQueues + 2`
-virtqueues. For queue pair `i`, RX uses index `2*i` and TX uses `2*i+1`; the
+to one pair. The registry values `*RSS` and `*NumRssQueues` are not read
+there; see [RSS](RSS.md#relation-to-queue-pairs). The code reserves memory
+for `2 * nHardwareQueues + 2` virtqueues. For queue pair `i`, RX uses index `2*i` and TX uses `2*i+1`; the
 optional control path uses `2*nHardwareQueues`. See
 `DetermineQueueNumber` and `ParaNdis_VirtIONetInit` in
 [ParaNdis_Common.cpp](../Common/ParaNdis_Common.cpp),

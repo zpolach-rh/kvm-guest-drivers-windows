@@ -86,66 +86,48 @@ an endpoint, not an enum value.
    queues and other resources. `NotifyHalted` stops configuration flows but
    does not set the internal state back to `Halted`.
 
-| NetKVM internal state | NDIS operational state? | How it is entered |
+| NetKVM internal state | NDIS related state | How it is entered |
 | --- | --- | --- |
-| `Halted` | Yes | Initial value when `PARANDIS_ADAPTER` constructs its state machine. |
-| `Paused` | Yes | Successful initialization, NDIS Pause, or resume from `Suspended`. RX/TX data flows are stopped. |
-| `Running` | Yes | NDIS Restart or resume from `FastSuspend`. RX/TX data flows are started. |
-| `Suspended` | No | Device power-down from `Paused`. The adapter remembers that RX/TX were already stopped and returns to `Paused` on power-up. |
-| `FastSuspend` | No | Device power-down from `Running`. RX/TX are stopped with `NDIS_STATUS_LOW_POWER_STATE`; power-up starts them again and returns directly to `Running`. |
-| `Shutdown` | Yes | The adapter shutdown callback while `Paused` or `Running`. |
-| `SurpriseRemoved` | No | A surprise-removal PnP event; the driver marks the device removed and resets the VirtIO device. |
-| `NeedsReset` | No | A VirtIO `NEEDS_RESET` status event; the driver reports the condition to NDIS through CheckForHang. |
+| `Halted` | Halted | Initial value when `PARANDIS_ADAPTER` constructs its state machine. |
+| `Paused` | Paused | Successful initialization, NDIS Pause, or resume from `Suspended`. RX/TX data flows are stopped. |
+| `Running` | Running | NDIS Restart or resume from `FastSuspend`. RX/TX data flows are started. |
+| `Suspended` | — | Device power-down from `Paused`. The adapter remembers that RX/TX were already stopped and returns to `Paused` on power-up. |
+| `FastSuspend` | — | Device power-down from `Running`. RX/TX are stopped with `NDIS_STATUS_LOW_POWER_STATE`; power-up starts them again and returns directly to `Running`. |
+| `Shutdown` | Shutdown | The adapter shutdown callback while `Paused` or `Running`. |
+| `SurpriseRemoved` | — | A surprise-removal PnP event; the driver marks the device removed and resets the VirtIO device. |
+| `NeedsReset` | — | A VirtIO `NEEDS_RESET` status event; the driver reports the condition to NDIS through CheckForHang. |
 
 A failed adapter (`bAdapterFailed != FALSE`) is not a `MiniportState` value.
 See [Failed adapter](#failed-adapter).
 
 ### Failed adapter
 
-`_PARANDIS_ADAPTER::FailAdapter` in [ParaNdis_Util.cpp](../Common/ParaNdis_Util.cpp)
-is the common entry for any unrecoverable (hard) error. It puts the adapter
-into a permanent failed state, recorded only by the flag
-`bAdapterFailed` in `PARANDIS_ADAPTER` ([ndis56common.h](../Common/ndis56common.h)).
-`CMiniportStateMachine` is not notified: `m_State` keeps the value it had
-(`Paused` or `Running`) and the registered flows are not stopped.
+An adapter that hits an error it cannot recover from is put into the failed
+adapter state by calling `_PARANDIS_ADAPTER::FailAdapter` in
+[ParaNdis_Util.cpp](../Common/ParaNdis_Util.cpp) with a message, a diagnostic
+value, and `__LINE__`. The only caller is `CParaNdisRX::ProcessRxRing` in
+[ParaNdis_RX.cpp](../Common/ParaNdis_RX.cpp), on an invalid `num_buffers` (see
+[RX path](RX_PATH.md)).
 
-**Entry.** `FailAdapter` takes a message, a diagnostic value, and the caller's
-line (`__LINE__`). The only caller is `CParaNdisRX::ProcessRxRing` in
-[ParaNdis_RX.cpp](../Common/ParaNdis_RX.cpp), when `ProcessMergedBuffers`
-reports an invalid `num_buffers` (see [RX path](RX_PATH.md)). `FailAdapter`
-does the following:
+The state is the flag `bAdapterFailed` in `PARANDIS_ADAPTER`
+([ndis56common.h](../Common/ndis56common.h)). `CMiniportStateMachine` is not
+notified and `m_State` keeps its value. `FailAdapter`:
+- sets `bAdapterFailed`; only the first caller continues,
+- writes an `NDIS_ERROR_CODE_DRIVER_FAILURE` entry to the System Event Log,
+- stops the RX, TX, and CX paths from touching the device and completes queued
+  TX NBLs with `NDIS_STATUS_SEND_ABORTED`,
+- calls [`NdisMRemoveMiniport`](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ndis/nf-ndis-ndismremoveminiport)
+  through `RaiseUnrecoverableError`.
 
-1. Sets `bAdapterFailed` with `InterlockedExchange(&bAdapterFailed, TRUE)`. A
-   caller that gets a previous value `!= FALSE` returns immediately, so only
-   the first failure is processed.
-2. Writes an `NDIS_ERROR_CODE_DRIVER_FAILURE` entry to the System Event Log
-   with `CallerLine` and `DiagnosticValue` as parameters.
-3. Calls `CParaNdisRX::FailureSyncBarrier` for every queue pair; it takes and
-   releases `m_Lock`.
-4. Sends `SMNotifications::SupriseRemoved` to every `txPath` and to `CXPath`.
-   `CParaNdisTemplatePath::Notify` calls `DoNotTouchHardware` on the virtqueue;
-   `CParaNdisTX::Notify` also processes TX completions and completes the
-   queued NBLs with `NDIS_STATUS_SEND_ABORTED`.
-5. Calls `RaiseUnrecoverableError`, which logs the message and calls
-   [`NdisMRemoveMiniport`](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ndis/nf-ndis-ndismremoveminiport).
+While `bAdapterFailed == TRUE`, `ParaNdis_IsTxRxPossible` in
+[ParaNdis6_Impl.cpp](../wlh/ParaNdis6_Impl.cpp) returns `FALSE` and
+`ParaNdis_ExactSendFailureStatus` returns `NDIS_STATUS_NOT_ACCEPTED`. Unlike
+the `SurpriseRemoved` state, the VirtIO device is not reset.
 
-**Effect.** While `bAdapterFailed != FALSE`:
-- `ParaNdis_IsTxRxPossible` in [ParaNdis6_Impl.cpp](../wlh/ParaNdis6_Impl.cpp)
-  returns `FALSE`, and `ParaNdis_ExactSendFailureStatus` returns
-  `NDIS_STATUS_NOT_ACCEPTED`.
-- The RX path stops touching the ring (see *Failure* in [RX path](RX_PATH.md)).
-- `bSurprizeRemoved` stays `FALSE` and the VirtIO device is not reset,
-  unlike the `SurpriseRemoved` state.
-
-**Exit.** No code assigns `FALSE` to `bAdapterFailed` after construction;
-`ParaNdis6_Reset`, Pause/Restart, and the device power transitions leave it
-unchanged. The failure ends only when `ParaNdis6_Halt` destroys the context and
-`ParaNdis6_Initialize` creates a new `PARANDIS_ADAPTER`.
-
-**Related paths without the flag.** `RaiseUnrecoverableError` is also called
-by `CParaNdisCX::GetResponse` (unexpected status code or wrong response length
-on the control queue), and `ParaNdis6_Reset` calls `NdisMRemoveMiniport` when
-`ParaNdis_PowerOn` fails. Neither sets `bAdapterFailed`.
+No code clears `bAdapterFailed`. The adapter recovers only when its context is
+recreated (`ParaNdis6_Halt` destroys it, `ParaNdis6_Initialize` creates a new
+`PARANDIS_ADAPTER`), which typically requires disabling and enabling the device
+in Windows Device Manager.
 
 ### Device power transitions
 

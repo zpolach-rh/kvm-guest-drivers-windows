@@ -172,8 +172,8 @@ hash report only. Each NDIS CPU is converted to a queue pair number by
 `ResolveQueue`: the queue pair whose `rxPath.DPCAffinity` is that CPU; a CPU
 without a queue pair gets a queue pair from a round-robin fallback.
 
-The driver hashes every frame in `ProcessReceivedPacket` regardless of whether
-the device does.
+The driver hashes every frame in `ProcessReceivedPacket` while
+`RSSMode != PARANDIS_RSS_DISABLED`, regardless of whether the device does.
 
 `ParaNdis6_EnableDeviceRssSupport` switches `bRSSSupportedByDevice` off, or back
 to its persistent value, and resends the configuration. It is reached from
@@ -188,6 +188,48 @@ uses it when `nPathBundles > 1` and the map exists: it takes
 `NET_BUFFER_LIST_GET_HASH_VALUE(nbl) & RSSHashMask`, groups consecutive NBLs
 with the same index, and calls `txPath.Send` of the mapped queue pair. In every
 other case the NBLs go to queue pair 0.
+
+## Relation to queue pairs
+
+The number of queue pairs and RSS are separate decisions. `DetermineQueueNumber`
+in [ParaNdis_Common.cpp](../Common/ParaNdis_Common.cpp) does not read
+`bRSSOffloadSupported` (`*RSS`), `RSSMaxQueuesNumber` (`*NumRssQueues`), or
+`RSSMode`; see [INITIALIZATION.md](INITIALIZATION.md). `RSSMaxQueuesNumber` is
+used for `NumberOfReceiveQueues` reported to NDIS, for the RSS queue numbering
+in `FillCPUMappingArray`, and in the Poll Mode condition in
+`ParaNdis_FinishInitialization`
+(`RSSMaxQueuesNumber >= nPathBundles`).
+
+`ParaNdis_DeviceConfigureMultiQueue` runs when `nPathBundles > 1`:
+
+| Condition | Control command |
+| --- | --- |
+| `bRSSSupportedByDevice == true` | `VIRTIO_NET_CTRL_MQ_RSS_CONFIG` with an empty configuration and `max_tx_vq` = `nPathBundles` (`SetInitialDeviceRSS`) |
+| `bRSSSupportedByDevice == false` and `VIRTIO_NET_F_MQ` accepted | `VIRTIO_NET_CTRL_MQ_VQ_PAIRS_SET` with `nPathBundles` |
+
+What decides each step:
+
+| Step | Decided by |
+| --- | --- |
+| RX queue pair that receives a frame | The device. The driver sends a steering table only through `SetDeviceRSSSettings`: `RSS_CONFIG` with the NDIS indirection table when `bRSSSupportedByDevice == true`, `HASH_CONFIG` with a one-entry table when only `bHashReportedByDevice == true`, nothing otherwise. |
+| Hash value | The driver, while `RSSMode != PARANDIS_RSS_DISABLED` (`ParaNdis6_RSSAnalyzeReceivedPacket`). The device only reports it when `bHashReportedByDevice == true`. |
+| CPU that processes a frame | `QueueIndirectionTable` in FULL mode (see [Receive path](#receive-path)). Queue pair `i` has the DPC affinity of CPU index `i` (`SetupDPCTarget`). |
+| TX queue pair | `RSS2QueueMap[hash & RSSHashMask]` when `nPathBundles > 1 && RSS2QueueMap != nullptr`; otherwise queue pair 0 (`ParaNdis6_SendNetBufferLists`). |
+
+`RSS2QueueMap` is allocated only by `ParaNdis_SetupRSSQueueMap`, which
+`ParaNdis6_RSSSetParameters` calls after `OID_GEN_RECEIVE_SCALE_PARAMETERS`.
+With `*RSS == 0` that OID returns `NDIS_STATUS_NOT_SUPPORTED`, so
+`RSS2QueueMap == nullptr` and all transmits use queue pair 0 even when
+`nPathBundles > 1`.
+
+Combinations (`nPathBundles > 1`):
+
+| Accepted device features | NDIS RSS | RX queue pair | Hash | TX queue pair |
+| --- | --- | --- | --- | --- |
+| `MQ` | `*RSS == 0` | Device | Not computed; frames stay in the unclassified queue of the receiving queue pair | 0 |
+| `MQ` | `*RSS != 0`, `RSSMode == PARANDIS_RSS_FULL` | Device | Driver; a frame whose target CPU differs from the current one is redirected (`framesRSSMisses`) | `RSS2QueueMap` |
+| `RSS` | `RSSMode == PARANDIS_RSS_FULL` | Queue pair of the CPU in the NDIS table (`ResolveQueue`) | Driver | `RSS2QueueMap` |
+| `HASH_REPORT` only | `RSSMode == PARANDIS_RSS_FULL` | Device | Reported by the device and recomputed by the driver | `RSS2QueueMap` |
 
 ## Statistics
 
